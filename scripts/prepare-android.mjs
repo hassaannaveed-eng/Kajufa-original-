@@ -167,3 +167,26 @@ public class MainActivity extends BridgeActivity {
     console.log(`Patched MainActivity.java for Android 13+ POST_NOTIFICATIONS (${pkgName}).`);
   }
 }
+
+// 5. Configure @capgo/capacitor-social-login to include ONLY Google (zero Facebook/Apple/Twitter bloat)
+const gradlePropsPath = path.join(androidDir, 'gradle.properties');
+if (fs.existsSync(gradlePropsPath)) {
+  let props = fs.readFileSync(gradlePropsPath, 'utf8');
+  const flags = [
+    ['socialLogin.google.include', 'true'],
+    ['socialLogin.facebook.include', 'false'],
+    ['socialLogin.apple.include', 'false'],
+    ['socialLogin.twitter.include', 'false'],
+  ];
+  let changed = false;
+  for (const [key, val] of flags) {
+    if (!props.includes(`${key}=`)) {
+      props += `\n${key}=${val}`;
+      changed = true;
+    }
+  }
+  if (changed) {
+    fs.writeFileSync(gradlePropsPath, `${props.trimEnd()}\n`, 'utf8');
+    console.log('Configured gradle.properties for Google-only native SocialLogin.');
+  }
+}

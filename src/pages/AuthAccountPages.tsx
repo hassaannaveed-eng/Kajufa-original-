@@ -131,6 +131,8 @@ export const AuthPage: React.FC = () => {
     profile,
     shippingZones,
     isProfileComplete,
+    authBusy,
+    authError,
     signInWithGoogle,
     updateMyProfile,
     consumePostAuthRedirect,
@@ -272,12 +274,19 @@ export const AuthPage: React.FC = () => {
                 ))}
               </div>
 
+              {authError && (
+                <div className="rounded-xl bg-rose-50 border border-rose-200 px-3.5 py-2.5 text-xs font-semibold text-[#DC2626] leading-relaxed">
+                  {authError}
+                </div>
+              )}
+
               <button
                 type="button"
+                disabled={authBusy}
                 onClick={signInWithGoogle}
-                className="w-full h-12 rounded-xl bg-[#F85606] hover:bg-[#EA580C] text-white text-sm font-extrabold shadow-sm transition-colors cursor-pointer"
+                className="w-full h-12 rounded-xl bg-[#F85606] hover:bg-[#EA580C] disabled:opacity-70 text-white text-sm font-extrabold shadow-sm transition-colors cursor-pointer disabled:cursor-wait"
               >
-                Create Account / Continue with Google
+                {authBusy ? 'Signing in...' : 'Create Account / Continue with Google'}
               </button>
 
               <p className="text-[11px] text-slate-500 text-center leading-relaxed">

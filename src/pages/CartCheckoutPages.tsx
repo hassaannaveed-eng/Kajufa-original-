@@ -238,6 +238,8 @@ export const CheckoutPage: React.FC<{
     settings,
     isProfileComplete,
     requireAccountReady,
+    authBusy,
+    authError,
     signInWithGoogle,
     validateCouponByCode,
     placeCustomerOrder,
@@ -406,12 +408,18 @@ export const CheckoutPage: React.FC<{
           <p className="mt-2 text-sm text-slate-600 leading-relaxed">
             Signing in lets us verify your order, apply first-order coupons safely, and show live delivery tracking updates.
           </p>
+          {authError && (
+            <div className="mt-4 rounded-xl bg-rose-50 border border-rose-200 px-3.5 py-2.5 text-xs font-semibold text-[#DC2626] text-left leading-relaxed">
+              {authError}
+            </div>
+          )}
           <button
             type="button"
+            disabled={authBusy}
             onClick={signInWithGoogle}
-            className="mt-6 w-full h-12 rounded-lg bg-[#0F172A] hover:bg-slate-800 text-white text-sm font-bold transition-colors cursor-pointer"
+            className="mt-5 w-full h-12 rounded-lg bg-[#0F172A] hover:bg-slate-800 disabled:opacity-70 text-white text-sm font-bold transition-colors cursor-pointer disabled:cursor-wait"
           >
-            Continue with Google
+            {authBusy ? 'Signing in...' : 'Continue with Google'}
           </button>
           <button
             type="button"

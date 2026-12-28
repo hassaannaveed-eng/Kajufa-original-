@@ -1,10 +1,15 @@
 import React, { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState } from 'react';
 import {
+  GoogleAuthProvider,
+  getRedirectResult,
   onAuthStateChanged,
+  signInWithCredential,
   signInWithPopup,
+  signInWithRedirect,
   signOut,
   type User,
 } from 'firebase/auth';
+import firebaseConfig from '../../firebase-applet-config.json';
 import {
   collection,
   deleteDoc,
@@ -115,6 +120,9 @@ interface StoreContextValue {
   postAuthRedirect: AppRoute | null;
   consumePostAuthRedirect: () => AppRoute | null;
   requireAccountReady: (actionLabel?: string, redirectBackTo?: AppRoute) => boolean;
+  authBusy: boolean;
+  authError: string | null;
+  clearAuthError: () => void;
   signInWithGoogle: () => Promise<boolean>;
   logout: () => Promise<void>;
   updateMyProfile: (patch: Partial<Pick<UserProfile, 'fullName' | 'phone' | 'defaultCity' | 'defaultArea' | 'defaultRegion' | 'defaultAddress' | 'defaultLandmark'>>) => Promise<void>;
@@ -1011,33 +1019,204 @@ export const StoreProvider: React.FC<{ children: React.ReactNode }> = ({ childre
   }, [cart, products]);
 
   const signInInFlightRef = useRef(false);
+  const [authBusy, setAuthBusy] = useState(false);
+  const [authError, setAuthError] = useState<string | null>(null);
+  const clearAuthError = useCallback(() => setAuthError(null), []);
+
+  const formatAuthError = useCallback((err: unknown): { text: string; tone: 'error' | 'info' } => {
+    const code = (err as { code?: string } | null)?.code || '';
+    const host = typeof window !== 'undefined' ? window.location.hostname : '';
+    if (code === 'auth/cancelled-popup-request' || code === 'auth/popup-closed-by-user') {
+      return { text: 'Sign-in cancelled. Tap Continue with Google whenever you are ready.', tone: 'info' };
+    }
+    if (code === 'auth/unauthorized-domain') {
+      return {
+        text: `Domain "${host}" is not authorized in Firebase Authentication → Settings → Authorized domains.`,
+        tone: 'error',
+      };
+    }
+    if (code === 'auth/operation-not-allowed') {
+      return {
+        text: 'Google Sign-In is disabled in Firebase Console (Authentication → Sign-in method → Google).',
+        tone: 'error',
+      };
+    }
+    if (code === 'auth/network-request-failed') {
+      return {
+        text: 'Network error while connecting to Google Sign-In. Please check your internet and try again.',
+        tone: 'error',
+      };
+    }
+    if (code === 'auth/web-storage-unsupported') {
+      return {
+        text: 'Browser storage/cookies are blocked. Allow cookies for this site and try again.',
+        tone: 'error',
+      };
+    }
+    if (code === 'auth/popup-blocked') {
+      return {
+        text: 'Popup was blocked by your browser. Please allow popups for this site and try again.',
+        tone: 'error',
+      };
+    }
+    return {
+      text: code ? `Sign-in failed (${code}). Please try again.` : 'Sign-in failed. Please try again.',
+      tone: 'error',
+    };
+  }, []);
+
+  // Complete Google Sign-In when returning from signInWithRedirect fallback
+  useEffect(() => {
+    let cancelled = false;
+    void (async () => {
+      try {
+        const result = await getRedirectResult(auth);
+        if (!cancelled && result?.user) {
+          setAuthError(null);
+          toast('Signed in to Kajufa', 'success');
+        }
+      } catch (err) {
+        if (cancelled) return;
+        const formatted = formatAuthError(err);
+        if (formatted.tone === 'error') {
+          setAuthError(formatted.text);
+        }
+        toast(formatted.text, formatted.tone);
+        console.error('Redirect sign-in error:', err);
+      }
+    })();
+    return () => {
+      cancelled = true;
+    };
+  }, [formatAuthError, toast]);
+
   const signInWithGoogle = useCallback(async () => {
     if (signInInFlightRef.current) {
       toast('Sign-in window is already open. Please complete it to continue.', 'info');
       return false;
     }
+
+    const isNativeApp =
+      typeof window !== 'undefined' &&
+      Boolean((window as { Capacitor?: { isNativePlatform?: () => boolean } }).Capacitor?.isNativePlatform?.());
+
+    const isEmbedded = (() => {
+      try {
+        return typeof window !== 'undefined' && window.self !== window.top;
+      } catch {
+        return true;
+      }
+    })();
+
+    setAuthError(null);
+
+    if (isNativeApp) {
+      const cap = (
+        window as {
+          Capacitor?: {
+            Plugins?: {
+              SocialLogin?: {
+                initialize?: (opts: {
+                  google: { webClientId: string; mode: 'online' };
+                }) => Promise<void>;
+                login?: (opts: {
+                  provider: 'google';
+                  options?: { scopes?: string[] };
+                }) => Promise<{ result?: { idToken?: string | null } }>;
+              };
+            };
+          };
+        }
+      ).Capacitor;
+      const socialLogin = cap?.Plugins?.SocialLogin;
+      if (socialLogin?.initialize && socialLogin?.login && firebaseConfig.oAuthClientId) {
+        signInInFlightRef.current = true;
+        setAuthBusy(true);
+        try {
+          await socialLogin.initialize({
+            google: {
+              webClientId: firebaseConfig.oAuthClientId,
+              mode: 'online',
+            },
+          });
+          const loginRes = await socialLogin.login({
+            provider: 'google',
+            options: { scopes: ['email', 'profile'] },
+          });
+          const idToken = loginRes?.result?.idToken;
+          if (!idToken) {
+            throw new Error('NO_ID_TOKEN');
+          }
+          const credential = GoogleAuthProvider.credential(idToken);
+          await signInWithCredential(auth, credential);
+          setAuthError(null);
+          toast('Signed in to Kajufa', 'success');
+          return true;
+        } catch (nativeErr) {
+          const errObj = nativeErr as { code?: string; message?: string } | null;
+          const code = String(errObj?.code || '');
+          const rawMsg = String(errObj?.message || '');
+          if (code === 'USER_CANCELLED' || /cancel/i.test(rawMsg)) {
+            toast('Sign-in cancelled. Tap Continue with Google whenever you are ready.', 'info');
+            return false;
+          }
+          const msg =
+            `Native Google Sign-In needs this APK's SHA-1 added in Firebase Console for package "com.kajufaorgbkgh.app" (error: ${code || rawMsg.slice(0, 80) || 'unknown'}).`;
+          setAuthError(msg);
+          toast('Google Sign-In failed — add APK SHA-1 in Firebase Console.', 'error');
+          console.error('Native Google Sign-In error:', nativeErr);
+          return false;
+        } finally {
+          signInInFlightRef.current = false;
+          setAuthBusy(false);
+        }
+      }
+
+      const msg =
+        'This APK build does not include native Google Sign-In yet. Push the latest code to GitHub, rebuild & install the new APK.';
+      setAuthError(msg);
+      toast('Install the latest APK build for Google Sign-In.', 'info');
+      return false;
+    }
+
     signInInFlightRef.current = true;
+    setAuthBusy(true);
     try {
       await signInWithPopup(auth, googleProvider);
+      setAuthError(null);
       toast('Signed in to Kajufa', 'success');
       return true;
     } catch (err) {
       const code = (err as { code?: string } | null)?.code;
-      if (code === 'auth/cancelled-popup-request' || code === 'auth/popup-closed-by-user') {
-        toast('Sign-in cancelled. Tap Sign In whenever you are ready.', 'info');
-        return false;
+      // On regular web browsers (not embedded iframes), automatically fall back to redirect when popups are blocked
+      if (
+        !isEmbedded &&
+        (code === 'auth/popup-blocked' || code === 'auth/operation-not-supported-in-this-environment')
+      ) {
+        try {
+          toast('Opening Google Sign-In...', 'info');
+          await signInWithRedirect(auth, googleProvider);
+          return false;
+        } catch (redirectErr) {
+          const formatted = formatAuthError(redirectErr);
+          setAuthError(formatted.text);
+          toast(formatted.text, formatted.tone);
+          console.error('Redirect fallback error:', redirectErr);
+          return false;
+        }
       }
-      if (code === 'auth/popup-blocked') {
-        toast('Popup was blocked by your browser. Please allow popups and try again.', 'error');
-        return false;
+      const formatted = formatAuthError(err);
+      if (formatted.tone === 'error') {
+        setAuthError(formatted.text);
       }
-      toast('Sign-in failed. Please try again.', 'error');
+      toast(formatted.text, formatted.tone);
       console.error('Sign-in error:', err);
       return false;
     } finally {
       signInInFlightRef.current = false;
+      setAuthBusy(false);
     }
-  }, [toast]);
+  }, [formatAuthError, toast]);
 
   const logout = useCallback(async () => {
     await signOut(auth);
@@ -1555,6 +1734,9 @@ export const StoreProvider: React.FC<{ children: React.ReactNode }> = ({ childre
         postAuthRedirect,
         consumePostAuthRedirect,
         requireAccountReady,
+        authBusy,
+        authError,
+        clearAuthError,
         signInWithGoogle,
         logout,
         updateMyProfile,
