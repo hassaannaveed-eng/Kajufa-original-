@@ -1,0 +1,314 @@
+{
+  "entities": {
+    "StoreSettings": {
+      "title": "StoreSettings",
+      "description": "Global storefront branding, currency, ad flag, and shipping configuration.",
+      "type": "object",
+      "properties": {
+        "brandName": { "type": "string", "minLength": 1, "maxLength": 64 },
+        "currencyCode": { "type": "string", "enum": ["PKR"] },
+        "currencySymbol": { "type": "string", "enum": ["Rs."] },
+        "logoUrl": { "type": "string", "maxLength": 512 },
+        "primaryColor": { "type": "string", "pattern": "^#[0-9A-Fa-f]{6}$" },
+        "secondaryColor": { "type": "string", "pattern": "^#[0-9A-Fa-f]{6}$" },
+        "surfaceColor": { "type": "string", "pattern": "^#[0-9A-Fa-f]{6}$" },
+        "showNativeAdPlaceholders": { "type": "boolean" },
+        "freeShippingThresholdPkr": { "type": "number" },
+        "defaultShippingMode": { "type": "string", "enum": ["combined", "per_item"] },
+        "supportPhone": { "type": "string", "maxLength": 32 },
+        "supportEmail": { "type": "string", "maxLength": 128 },
+        "returnPolicySummary": { "type": "string", "maxLength": 600 },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["brandName", "currencyCode", "currencySymbol", "logoUrl", "showNativeAdPlaceholders", "defaultShippingMode"]
+    },
+    "UserProfile": {
+      "title": "UserProfile",
+      "description": "Customer or admin profile with locked role and completed order count.",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string", "pattern": "^[a-zA-Z0-9_\\-]+$", "maxLength": 128 },
+        "role": { "type": "string", "enum": ["customer", "admin"] },
+        "fullName": { "type": "string", "maxLength": 100 },
+        "email": { "type": "string", "maxLength": 160 },
+        "phone": { "type": "string", "maxLength": 20 },
+        "defaultCity": { "type": "string", "maxLength": 64 },
+        "defaultRegion": { "type": "string", "enum": ["same_city", "standard", "remote"] },
+        "defaultAddress": { "type": "string", "maxLength": 280 },
+        "defaultLandmark": { "type": "string", "maxLength": 160 },
+        "completedOrdersCount": { "type": "number" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["id", "role", "completedOrdersCount"]
+    },
+    "Category": {
+      "title": "Category",
+      "description": "Storefront product category.",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string", "pattern": "^[a-zA-Z0-9_\\-]+$", "maxLength": 80 },
+        "name": { "type": "string", "minLength": 1, "maxLength": 80 },
+        "slug": { "type": "string", "minLength": 1, "maxLength": 80 },
+        "description": { "type": "string", "maxLength": 280 },
+        "sortOrder": { "type": "number" },
+        "isActive": { "type": "boolean" }
+      },
+      "required": ["id", "name", "slug", "sortOrder", "isActive"]
+    },
+    "CatalogProduct": {
+      "title": "CatalogProduct",
+      "description": "Public storefront product view with ZERO supplier cost or profit margin fields.",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string", "pattern": "^[a-zA-Z0-9_\\-]+$", "maxLength": 128 },
+        "sku": { "type": "string", "maxLength": 80 },
+        "categorySlug": { "type": "string", "maxLength": 80 },
+        "categoryName": { "type": "string", "maxLength": 80 },
+        "subCategory": { "type": "string", "maxLength": 80 },
+        "title": { "type": "string", "minLength": 1, "maxLength": 180 },
+        "slug": { "type": "string", "maxLength": 180 },
+        "shortDescription": { "type": "string", "maxLength": 300 },
+        "description": { "type": "string", "maxLength": 4000 },
+        "productDiscountPercent": { "type": "number" },
+        "compareAtPricePkr": { "type": "number" },
+        "finalUnitPricePkr": { "type": "number" },
+        "weightGrams": { "type": "number" },
+        "stockQty": { "type": "number" },
+        "lowStockThreshold": { "type": "number" },
+        "codAvailable": { "type": "boolean" },
+        "deliveryWindowText": { "type": "string", "maxLength": 64 },
+        "isActive": { "type": "boolean" },
+        "ratingAvg": { "type": "number" },
+        "reviewCount": { "type": "number" },
+        "images": { "type": "array" },
+        "variants": { "type": "array" },
+        "videoUrl": { "type": "string", "maxLength": 512 },
+        "maxCoinDiscountPerUnitPkr": { "type": "number" },
+        "freeDelivery": { "type": "boolean" },
+        "lastVerifiedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["id", "sku", "title", "categorySlug", "finalUnitPricePkr", "stockQty", "isActive"]
+    },
+    "ProductInternal": {
+      "title": "ProductInternal",
+      "description": "Admin-only supplier cost, margin, and Markaz reference metadata.",
+      "type": "object",
+      "properties": {
+        "productId": { "type": "string", "maxLength": 128 },
+        "sku": { "type": "string", "maxLength": 80 },
+        "supplierName": { "type": "string", "maxLength": 64 },
+        "supplierSku": { "type": "string", "maxLength": 100 },
+        "markazUrl": { "type": "string", "maxLength": 512 },
+        "basePricePkr": { "type": "number" },
+        "marginType": { "type": "string", "enum": ["fixed", "percent"] },
+        "profitMarginValue": { "type": "number" },
+        "discountBasis": { "type": "string", "enum": ["base_plus_margin", "base_only"] }
+      },
+      "required": ["productId", "basePricePkr", "marginType", "profitMarginValue", "discountBasis"]
+    },
+    "Coupon": {
+      "title": "Coupon",
+      "description": "Promo coupon keyed by uppercase code; admin list/write only, exact GET allowed for validation.",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string", "maxLength": 40 },
+        "code": { "type": "string", "maxLength": 40 },
+        "description": { "type": "string", "maxLength": 200 },
+        "discountType": { "type": "string", "enum": ["percent", "fixed_pkr"] },
+        "discountValue": { "type": "number" },
+        "maxDiscountPkr": { "type": "number" },
+        "minSubtotalPkr": { "type": "number" },
+        "firstOrderOnly": { "type": "boolean" },
+        "eligibleCategorySlug": { "type": "string", "maxLength": 80 },
+        "eligibleProductId": { "type": "string", "maxLength": 128 },
+        "usageLimitTotal": { "type": "number" },
+        "usageCountTotal": { "type": "number" },
+        "usageLimitPerUser": { "type": "number" },
+        "startsAt": { "type": "string" },
+        "expiresAt": { "type": "string" },
+        "isActive": { "type": "boolean" }
+      },
+      "required": ["code", "discountType", "discountValue", "minSubtotalPkr", "isActive"]
+    },
+    "ShippingZone": {
+      "title": "ShippingZone",
+      "description": "Pakistan city-tier shipping rate configuration in PKR.",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string", "maxLength": 64 },
+        "name": { "type": "string", "maxLength": 80 },
+        "tier": { "type": "string", "enum": ["same_city", "standard", "remote"] },
+        "cities": { "type": "array" },
+        "baseFeePkr": { "type": "number" },
+        "addonItemFeePkr": { "type": "number" },
+        "perKgFeePkr": { "type": "number" },
+        "estimatedDays": { "type": "string", "maxLength": 40 },
+        "isActive": { "type": "boolean" }
+      },
+      "required": ["name", "tier", "baseFeePkr", "isActive"]
+    },
+    "CartItem": {
+      "title": "CartItem",
+      "description": "Authenticated user's persistent cart line item.",
+      "type": "object",
+      "properties": {
+        "productId": { "type": "string", "maxLength": 128 },
+        "variantId": { "type": "string", "maxLength": 80 },
+        "quantity": { "type": "number" },
+        "updatedAt": { "type": "string" }
+      },
+      "required": ["productId", "quantity"]
+    },
+    "Order": {
+      "title": "Order",
+      "description": "Customer order record without supplier cost/profit fields.",
+      "type": "object",
+      "properties": {
+        "orderNumber": { "type": "string", "maxLength": 40 },
+        "userId": { "type": "string", "maxLength": 128 },
+        "status": { "type": "string", "enum": ["pending_verification", "stock_checked", "ordered_from_supplier", "shipped", "delivered", "cancelled", "returned"] },
+        "paymentMethod": { "type": "string", "enum": ["cod", "bank_transfer", "wallet_proof"] },
+        "paymentProofUrl": { "type": "string", "maxLength": 512 },
+        "recipientName": { "type": "string", "minLength": 2, "maxLength": 100 },
+        "phone": { "type": "string", "pattern": "^(03[0-9]{9}|\\+923[0-9]{9})$" },
+        "city": { "type": "string", "maxLength": 64 },
+        "streetAddress": { "type": "string", "minLength": 6, "maxLength": 300 },
+        "landmark": { "type": "string", "maxLength": 160 },
+        "couponCode": { "type": "string", "maxLength": 40 },
+        "subtotalPkr": { "type": "number" },
+        "productDiscountTotalPkr": { "type": "number" },
+        "couponDiscountPkr": { "type": "number" },
+        "coinsApplied": { "type": "number" },
+        "coinsDiscountPkr": { "type": "number" },
+        "shippingFeePkr": { "type": "number" },
+        "totalPayablePkr": { "type": "number" },
+        "trackingNumber": { "type": "string", "maxLength": 80 },
+        "customStatusText": { "type": "string", "maxLength": 80 },
+        "customerStatusNote": { "type": "string", "maxLength": 300 },
+        "itemCount": { "type": "number" }
+      },
+      "required": ["orderNumber", "userId", "status", "paymentMethod", "recipientName", "phone", "city", "streetAddress", "subtotalPkr", "totalPayablePkr"]
+    },
+    "OrderItem": {
+      "title": "OrderItem",
+      "description": "Line item snapshot under an order.",
+      "type": "object",
+      "properties": {
+        "productId": { "type": "string", "maxLength": 128 },
+        "variantId": { "type": "string", "maxLength": 80 },
+        "skuSnapshot": { "type": "string", "maxLength": 100 },
+        "titleSnapshot": { "type": "string", "maxLength": 180 },
+        "variantNameSnapshot": { "type": "string", "maxLength": 80 },
+        "imageSnapshot": { "type": "string", "maxLength": 512 },
+        "quantity": { "type": "number" },
+        "unitPricePkr": { "type": "number" },
+        "lineTotalPkr": { "type": "number" }
+      },
+      "required": ["productId", "skuSnapshot", "titleSnapshot", "quantity", "unitPricePkr", "lineTotalPkr"]
+    },
+    "OrderInternal": {
+      "title": "OrderInternal",
+      "description": "Admin-only supplier cost, expected net profit, Markaz reference, and notes.",
+      "type": "object",
+      "properties": {
+        "orderId": { "type": "string", "maxLength": 128 },
+        "supplierCostTotalPkr": { "type": "number" },
+        "expectedNetProfitPkr": { "type": "number" },
+        "supplierReference": { "type": "string", "maxLength": 120 },
+        "adminNotes": { "type": "string", "maxLength": 1000 }
+      },
+      "required": ["orderId"]
+    },
+    "FulfillmentLog": {
+      "title": "FulfillmentLog",
+      "description": "Admin-only audit trail entry for order fulfillment transitions.",
+      "type": "object",
+      "properties": {
+        "orderId": { "type": "string", "maxLength": 128 },
+        "actorId": { "type": "string", "maxLength": 128 },
+        "fromStatus": { "type": "string", "maxLength": 40 },
+        "toStatus": { "type": "string", "maxLength": 40 },
+        "note": { "type": "string", "maxLength": 500 }
+      },
+      "required": ["orderId", "toStatus", "note"]
+    },
+    "Review": {
+      "title": "Review",
+      "description": "Product review with anti-spoofing isVerifiedBuyer lock.",
+      "type": "object",
+      "properties": {
+        "productId": { "type": "string", "maxLength": 128 },
+        "userId": { "type": "string", "maxLength": 128 },
+        "authorName": { "type": "string", "maxLength": 80 },
+        "rating": { "type": "number" },
+        "comment": { "type": "string", "maxLength": 1000 },
+        "isVerifiedBuyer": { "type": "boolean" }
+      },
+      "required": ["productId", "userId", "rating", "comment", "isVerifiedBuyer"]
+    },
+    "ProductQuestion": {
+      "title": "ProductQuestion",
+      "description": "Customer product Q&A entry.",
+      "type": "object",
+      "properties": {
+        "productId": { "type": "string", "maxLength": 128 },
+        "userId": { "type": "string", "maxLength": 128 },
+        "authorName": { "type": "string", "maxLength": 80 },
+        "question": { "type": "string", "minLength": 4, "maxLength": 400 },
+        "answer": { "type": "string", "maxLength": 800 }
+      },
+      "required": ["productId", "userId", "question"]
+    },
+    "CoinWallet": {
+      "title": "CoinWallet",
+      "description": "Customer Kajufa Coins rewards balance and 15-day check-in streak.",
+      "type": "object",
+      "properties": {
+        "userId": { "type": "string", "pattern": "^[a-zA-Z0-9_\\-]+$", "maxLength": 128 },
+        "balance": { "type": "number" },
+        "welcomeBonusClaimed": { "type": "boolean" },
+        "streakDay": { "type": "number" },
+        "lastCheckInDate": { "type": "string", "pattern": "^(|[0-9]{4}-[0-9]{2}-[0-9]{2})$", "maxLength": 10 },
+        "totalEarned": { "type": "number" },
+        "totalRedeemed": { "type": "number" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["userId", "balance", "welcomeBonusClaimed", "streakDay", "lastCheckInDate", "totalEarned", "totalRedeemed"]
+    },
+    "CoinTransaction": {
+      "title": "CoinTransaction",
+      "description": "Audit log entry for Kajufa Coins earned or redeemed.",
+      "type": "object",
+      "properties": {
+        "userId": { "type": "string", "maxLength": 128 },
+        "type": { "type": "string", "enum": ["welcome_bonus", "daily_checkin", "order_redeem", "admin_adjust"] },
+        "coinsDelta": { "type": "number" },
+        "description": { "type": "string", "maxLength": 160 },
+        "orderNumber": { "type": "string", "maxLength": 40 },
+        "createdAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["userId", "type", "coinsDelta", "description", "createdAt"]
+    }
+  },
+  "firestore": {
+    "/store_settings/{settingId}": { "schema": { "$ref": "#/entities/StoreSettings" }, "description": "Global storefront configuration." },
+    "/categories/{categoryId}": { "schema": { "$ref": "#/entities/Category" }, "description": "Storefront categories." },
+    "/catalog_products/{productId}": { "schema": { "$ref": "#/entities/CatalogProduct" }, "description": "Public storefront catalog without supplier costs." },
+    "/product_internals/{productId}": { "schema": { "$ref": "#/entities/ProductInternal" }, "description": "Admin-only supplier cost and margin data." },
+    "/shipping_zones/{zoneId}": { "schema": { "$ref": "#/entities/ShippingZone" }, "description": "Pakistan tiered shipping zones." },
+    "/coupons/{couponId}": { "schema": { "$ref": "#/entities/Coupon" }, "description": "Promo coupons; exact code GET only for signed-in users, list/write admin only." },
+    "/profiles/{userId}": { "schema": { "$ref": "#/entities/UserProfile" }, "description": "User profiles with locked role and completedOrdersCount." },
+    "/coin_wallets/{userId}": { "schema": { "$ref": "#/entities/CoinWallet" }, "description": "Private customer Kajufa Coins wallet and daily check-in streak." },
+    "/coin_wallets/{userId}/transactions/{txId}": { "schema": { "$ref": "#/entities/CoinTransaction" }, "description": "Private customer coin earn/spend history." },
+    "/carts/{userId}/items/{itemId}": { "schema": { "$ref": "#/entities/CartItem" }, "description": "Persistent shopping cart items per user." },
+    "/wishlists/{userId}/items/{productId}": { "schema": { "$ref": "#/entities/CartItem" }, "description": "User saved wishlist items." },
+    "/collected_coupons/{userId}/items/{couponCode}": { "schema": { "type": "object", "properties": { "code": { "type": "string", "maxLength": 40 }, "collectedAt": { "type": "string", "format": "date-time" } }, "required": ["code"] }, "description": "Customer collected Kajufa voucher codes." },
+    "/orders/{orderId}": { "schema": { "$ref": "#/entities/Order" }, "description": "Orders starting in pending_verification." },
+    "/orders/{orderId}/items/{itemId}": { "schema": { "$ref": "#/entities/OrderItem" }, "description": "Order line item snapshots." },
+    "/orders/{orderId}/fulfillment_logs/{logId}": { "schema": { "$ref": "#/entities/FulfillmentLog" }, "description": "Admin fulfillment audit logs." },
+    "/order_internals/{orderId}": { "schema": { "$ref": "#/entities/OrderInternal" }, "description": "Admin-only order supplier cost and expected profit." },
+    "/reviews/{reviewId}": { "schema": { "$ref": "#/entities/Review" }, "description": "Product reviews." },
+    "/product_questions/{questionId}": { "schema": { "$ref": "#/entities/ProductQuestion" }, "description": "Product Q&A." }
+  }
+}

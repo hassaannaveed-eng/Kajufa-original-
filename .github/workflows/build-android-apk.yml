@@ -1,0 +1,168 @@
+name: Build Kajufa Android APK
+
+on:
+  push:
+    branches:
+      - main
+      - master
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: kajufa-android-apk-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  build-apk:
+    name: Build Android APK (com.kajufabkgh.app)
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Setup Node.js 22
+        uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+
+      - name: Setup Java 21 (Temurin)
+        uses: actions/setup-java@v4
+        with:
+          distribution: 'temurin'
+          java-version: '21'
+
+      - name: Setup Android SDK (API 36)
+        uses: android-actions/setup-android@v3
+
+      - name: Install Android SDK components
+        run: |
+          yes | sdkmanager --licenses > /dev/null 2>&1 || true
+          sdkmanager "platforms;android-36" "build-tools;36.0.0" "platform-tools"
+
+      - name: Setup Gradle cache
+        uses: gradle/actions/setup-gradle@v4
+
+      - name: Install web dependencies
+        run: npm install --legacy-peer-deps --no-audit --no-fund
+
+      - name: Type-check & build web app
+        env:
+          VITE_FIREBASE_VAPID_KEY: ${{ secrets.VITE_FIREBASE_VAPID_KEY }}
+        run: |
+          npx tsc --noEmit
+          npm run build
+
+      - name: Install Capacitor 8 & AdMob plugins
+        run: |
+          npm install --legacy-peer-deps --no-audit --no-fund \
+            @capacitor/core@8.7.2 \
+            @capacitor/cli@8.7.2 \
+            @capacitor/android@8.7.2 \
+            @capacitor-community/admob@8.5.1
+
+      - name: Generate Android project
+        run: |
+          if [ ! -d "android" ]; then
+            npx cap add android
+          fi
+
+      - name: Apply Kajufa launcher icons
+        run: |
+          SRC_ICON="public/pwa-512x512.png"
+          if [ ! -f "$SRC_ICON" ]; then
+            echo "Missing $SRC_ICON"
+            exit 1
+          fi
+          RESIZE_BIN=""
+          if command -v magick >/dev/null 2>&1; then
+            RESIZE_BIN="magick"
+          elif command -v convert >/dev/null 2>&1; then
+            RESIZE_BIN="convert"
+          fi
+          declare -A SIZES=(
+            ["mdpi"]="48"
+            ["hdpi"]="72"
+            ["xhdpi"]="96"
+            ["xxhdpi"]="144"
+            ["xxxhdpi"]="192"
+          )
+          for density in "${!SIZES[@]}"; do
+            sz="${SIZES[$density]}"
+            dir="android/app/src/main/res/mipmap-${density}"
+            mkdir -p "$dir"
+            if [ -n "$RESIZE_BIN" ]; then
+              "$RESIZE_BIN" "$SRC_ICON" -resize "${sz}x${sz}" "$dir/ic_launcher.png"
+              "$RESIZE_BIN" "$SRC_ICON" -resize "${sz}x${sz}" "$dir/ic_launcher_round.png"
+              fg_sz=$((sz * 108 / 48))
+              pad_sz=$((sz * 72 / 48))
+              "$RESIZE_BIN" "$SRC_ICON" -resize "${pad_sz}x${pad_sz}" -background none -gravity center -extent "${fg_sz}x${fg_sz}" "$dir/ic_launcher_foreground.png"
+            else
+              cp "$SRC_ICON" "$dir/ic_launcher.png"
+              cp "$SRC_ICON" "$dir/ic_launcher_round.png"
+              cp "$SRC_ICON" "$dir/ic_launcher_foreground.png"
+            fi
+          done
+
+      - name: Patch AndroidManifest, AdMob App ID & Gradle config
+        id: keystore
+        env:
+          APP_VERSION_CODE: ${{ github.run_number }}
+          APP_VERSION_NAME: 1.0.${{ github.run_number }}
+          KEYSTORE_BASE64: ${{ secrets.KEYSTORE_BASE64 }}
+          KEYSTORE_PASSWORD: ${{ secrets.KEYSTORE_PASSWORD }}
+          KEY_ALIAS: ${{ secrets.KEY_ALIAS }}
+          KEY_PASSWORD: ${{ secrets.KEY_PASSWORD }}
+        run: |
+          if [ -n "$KEYSTORE_BASE64" ] && [ -n "$KEYSTORE_PASSWORD" ] && [ -n "$KEY_ALIAS" ] && [ -n "$KEY_PASSWORD" ]; then
+            printf '%s' "$KEYSTORE_BASE64" | base64 --decode > "${{ runner.temp }}/kajufa-release.keystore"
+            export RELEASE_KEYSTORE_PATH="${{ runner.temp }}/kajufa-release.keystore"
+            echo "ready=true" >> "$GITHUB_OUTPUT"
+          else
+            echo "ready=false" >> "$GITHUB_OUTPUT"
+          fi
+          node scripts/prepare-android.mjs
+
+      - name: Sync web bundle & plugins into Android
+        run: npx cap sync android
+
+      - name: Build Debug APK
+        working-directory: android
+        run: |
+          chmod +x gradlew
+          ./gradlew assembleDebug --no-daemon --stacktrace
+          test -f app/build/outputs/apk/debug/app-debug.apk
+          cp app/build/outputs/apk/debug/app-debug.apk "$GITHUB_WORKSPACE/kajufa-debug.apk"
+
+      - name: Upload Debug APK artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: Kajufa-Android-Debug-APK
+          path: kajufa-debug.apk
+          if-no-files-found: error
+          retention-days: 30
+
+      - name: Build Signed Release APK (when keystore secrets are set)
+        if: steps.keystore.outputs.ready == 'true'
+        working-directory: android
+        env:
+          RELEASE_KEYSTORE_PATH: ${{ runner.temp }}/kajufa-release.keystore
+          KEYSTORE_PASSWORD: ${{ secrets.KEYSTORE_PASSWORD }}
+          KEY_ALIAS: ${{ secrets.KEY_ALIAS }}
+          KEY_PASSWORD: ${{ secrets.KEY_PASSWORD }}
+        run: |
+          ./gradlew assembleRelease --no-daemon --stacktrace
+          test -f app/build/outputs/apk/release/app-release.apk
+          cp app/build/outputs/apk/release/app-release.apk "$GITHUB_WORKSPACE/kajufa-release.apk"
+
+      - name: Upload Signed Release APK artifact
+        if: steps.keystore.outputs.ready == 'true'
+        uses: actions/upload-artifact@v4
+        with:
+          name: Kajufa-Android-Release-APK
+          path: kajufa-release.apk
+          if-no-files-found: error
+          retention-days: 30

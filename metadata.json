@@ -1,0 +1,6 @@
+{
+  "name": "Kajufa",
+  "description": "Mobile-first multi-category e-commerce marketplace and fulfillment dashboard for Pakistan with PKR pricing, Cash on Delivery, coupons, and Markaz order tracking.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}
