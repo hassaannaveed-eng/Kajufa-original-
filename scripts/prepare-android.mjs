@@ -1,7 +1,7 @@
 import fs from 'node:fs';
 import path from 'node:path';
 
-const APP_ID = 'com.kajufabkgh.app';
+const APP_ID = 'com.kajufaorgbkgh.app';
 const ADMOB_APP_ID = 'ca-app-pub-4728107696043060~7006096629';
 const ICON_BG_HEX = '#02233E';
 

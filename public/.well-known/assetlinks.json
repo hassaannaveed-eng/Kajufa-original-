@@ -3,7 +3,7 @@
     "relation": ["delegate_permission/common.handle_all_urls"],
     "target": {
       "namespace": "android_app",
-      "package_name": "com.kajufabkgh.app",
+      "package_name": "com.kajufaorgbkgh.app",
       "sha256_cert_fingerprints": [
         "97:93:62:E0:1A:03:A0:1E:B9:16:7E:DE:6F:D0:92:B8:D8:13:C8:45:3D:7B:EB:F3:DA:41:25:46:56:52:86:53"
       ]

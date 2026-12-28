@@ -21,7 +21,7 @@ export default defineConfig(() => {
           'pwa-maskable-512x512.png',
         ],
         manifest: {
-          id: 'com.kajufabkgh.app',
+          id: 'com.kajufaorgbkgh.app',
           name: 'Kajufa — Online Shopping Pakistan',
           short_name: 'Kajufa',
           description: 'Shop power banks, ring lights, tripods, mobile covers, tech accessories, and gift sets across Pakistan with Cash on Delivery.',

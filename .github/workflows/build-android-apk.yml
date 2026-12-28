@@ -16,7 +16,7 @@ concurrency:
 
 jobs:
   build-apk:
-    name: Build Android APK (com.kajufabkgh.app)
+    name: Build Android APK (com.kajufaorgbkgh.app)
     runs-on: ubuntu-latest
     timeout-minutes: 30
 
