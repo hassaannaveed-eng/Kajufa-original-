@@ -58,7 +58,7 @@ const KajufaRouter: React.FC = () => {
         fallback={
           <div className="min-h-screen flex flex-col items-center justify-center bg-[#02233E] text-white">
             <img
-              src="/kajufa-logo.png"
+              src="/kajufa-app-icon.png"
               alt="Kajufa"
               className="h-14 w-14 rounded-2xl border border-white/15 object-cover shadow-xl"
             />
@@ -77,7 +77,7 @@ const KajufaRouter: React.FC = () => {
       </Suspense>
     ) : (
       <div className="min-h-screen flex flex-col bg-[#F5F6F8]">
-        <SplashLoader visible={bootLoading} logoUrl={settings.logoUrl} />
+        <SplashLoader visible={bootLoading} logoUrl="/kajufa-app-icon.png" />
         <StoreHeader />
 
         <div className="flex-1">

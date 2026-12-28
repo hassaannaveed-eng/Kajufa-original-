@@ -47,11 +47,11 @@ export const KajufaLogo: React.FC<{
 
 export const SplashLoader: React.FC<{ visible: boolean; logoUrl?: string }> = ({
   visible,
-  logoUrl = '/kajufa-logo.png',
+  logoUrl = '/kajufa-app-icon.png',
 }) => {
   const [unmounted, setUnmounted] = useState(false);
   const [logoFailed, setLogoFailed] = useState(false);
-  const safeSrc = safeExternalUrl(logoUrl) || '/kajufa-logo.png';
+  const safeSrc = safeExternalUrl(logoUrl) || '/kajufa-app-icon.png';
 
   React.useEffect(() => {
     if (!visible) {

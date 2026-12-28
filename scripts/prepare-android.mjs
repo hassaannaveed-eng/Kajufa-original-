@@ -3,7 +3,7 @@ import path from 'node:path';
 
 const APP_ID = 'com.kajufaorgbkgh.app';
 const ADMOB_APP_ID = 'ca-app-pub-4728107696043060~7557421079';
-const ICON_BG_HEX = '#02274B';
+const ICON_BG_HEX = '#091629';
 
 const root = process.cwd();
 const androidDir = path.join(root, 'android');

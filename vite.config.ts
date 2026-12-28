@@ -14,6 +14,7 @@ export default defineConfig(() => {
         registerType: 'autoUpdate',
         includeAssets: [
           'kajufa-logo.png',
+          'kajufa-app-icon.png',
           'favicon.png',
           'apple-touch-icon.png',
           'pwa-192x192.png',
