@@ -120,7 +120,21 @@ jobs:
           test -f app/build/outputs/apk/debug/app-debug.apk
           cp app/build/outputs/apk/debug/app-debug.apk "$GITHUB_WORKSPACE/kajufa-debug.apk"
           echo "=== DEBUG APK SHA-1 / SHA-256 (for Firebase Android App) ==="
-          keytool -printcert -jarfile "$GITHUB_WORKSPACE/kajufa-debug.apk" | grep -E "SHA1:|SHA256:" || true
+          APKSIGNER="$(find "$ANDROID_HOME/build-tools" -name apksigner -type f 2>/dev/null | sort -V | tail -n 1)"
+          SHA_INFO=""
+          if [ -n "$APKSIGNER" ] && [ -x "$APKSIGNER" ]; then
+            SHA_INFO="$("$APKSIGNER" verify --print-certs "$GITHUB_WORKSPACE/kajufa-debug.apk" 2>/dev/null | grep -E "certificate SHA-(1|256) digest" || true)"
+          fi
+          if [ -z "$SHA_INFO" ] && [ -f "$HOME/.android/debug.keystore" ]; then
+            SHA_INFO="$(keytool -list -v -keystore "$HOME/.android/debug.keystore" -alias androiddebugkey -storepass android -keypass android 2>/dev/null | grep -E "SHA1:|SHA256:" || true)"
+          fi
+          echo "$SHA_INFO"
+          {
+            echo "### Kajufa Debug APK Fingerprints (\`com.kajufaorgbkgh.app\`)"
+            echo '```'
+            echo "${SHA_INFO:-Could not read fingerprint}"
+            echo '```'
+          } >> "$GITHUB_STEP_SUMMARY"
 
       - name: Upload Debug APK artifact
         uses: actions/upload-artifact@v4
