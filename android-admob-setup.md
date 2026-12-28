@@ -2,10 +2,11 @@
 
 Your AdMob IDs are already wired into `src/lib/admobConfig.ts`, `src/components/AdMobBridge.tsx`, and `public/app-ads.txt`:
 
-- **App ID:** `ca-app-pub-4728107696043060~7006096629`
+- **App ID:** `ca-app-pub-4728107696043060~7557421079`
 - **Publisher ID:** `pub-4728107696043060`
-- **App Open Ad Unit ID:** `ca-app-pub-4728107696043060/3109094542`
-- **Banner Ad Unit ID:** `ca-app-pub-4728107696043060/8154371816`
+- **App Open Ad Unit ID:** `ca-app-pub-4728107696043060/5304305595`
+- **Banner Ad Unit ID:** `ca-app-pub-4728107696043060/3015540839`
+- **Interstitial Ad Unit ID:** `ca-app-pub-4728107696043060/3426604372`
 
 > Note: Google AdMob serves real ads **inside the native Android/iOS APK**, not in standard web browsers. The web app cleanly skips AdMob calls when opened in a browser and automatically enables them when packaged with Capacitor or an Android `JavascriptInterface` (`window.KajufaAdBridge`).
 
@@ -25,7 +26,7 @@ Inside `<application ...>`:
 ```xml
 <meta-data
     android:name="com.google.android.gms.ads.APPLICATION_ID"
-    android:value="ca-app-pub-4728107696043060~7006096629" />
+    android:value="ca-app-pub-4728107696043060~7557421079" />
 ```
 
 ## 3. Built-In Amazon Appstore & AdMob Policy Safeguards

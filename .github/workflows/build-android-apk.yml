@@ -82,40 +82,12 @@ jobs:
 
       - name: Apply Kajufa launcher icons
         run: |
-          SRC_ICON="public/pwa-512x512.png"
-          if [ ! -f "$SRC_ICON" ]; then
-            echo "Missing $SRC_ICON"
+          if [ ! -d "android-assets/res/mipmap-xxxhdpi" ]; then
+            echo "Missing pre-generated android-assets/res launcher icons"
             exit 1
           fi
-          RESIZE_BIN=""
-          if command -v magick >/dev/null 2>&1; then
-            RESIZE_BIN="magick"
-          elif command -v convert >/dev/null 2>&1; then
-            RESIZE_BIN="convert"
-          fi
-          declare -A SIZES=(
-            ["mdpi"]="48"
-            ["hdpi"]="72"
-            ["xhdpi"]="96"
-            ["xxhdpi"]="144"
-            ["xxxhdpi"]="192"
-          )
-          for density in "${!SIZES[@]}"; do
-            sz="${SIZES[$density]}"
-            dir="android/app/src/main/res/mipmap-${density}"
-            mkdir -p "$dir"
-            if [ -n "$RESIZE_BIN" ]; then
-              "$RESIZE_BIN" "$SRC_ICON" -resize "${sz}x${sz}" "$dir/ic_launcher.png"
-              "$RESIZE_BIN" "$SRC_ICON" -resize "${sz}x${sz}" "$dir/ic_launcher_round.png"
-              fg_sz=$((sz * 108 / 48))
-              pad_sz=$((sz * 72 / 48))
-              "$RESIZE_BIN" "$SRC_ICON" -resize "${pad_sz}x${pad_sz}" -background none -gravity center -extent "${fg_sz}x${fg_sz}" "$dir/ic_launcher_foreground.png"
-            else
-              cp "$SRC_ICON" "$dir/ic_launcher.png"
-              cp "$SRC_ICON" "$dir/ic_launcher_round.png"
-              cp "$SRC_ICON" "$dir/ic_launcher_foreground.png"
-            fi
-          done
+          cp -rf android-assets/res/mipmap-* android/app/src/main/res/
+          ls -lh android/app/src/main/res/mipmap-xxxhdpi/
 
       - name: Patch AndroidManifest, AdMob App ID & Gradle config
         id: keystore

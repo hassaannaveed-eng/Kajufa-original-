@@ -8,18 +8,29 @@ import type { AppRoute } from '../types/kajufa';
  * so zero fake ads, broken scripts, or policy-violating popups ever appear.
  */
 export const ADMOB_CONFIG = {
-  appId: 'ca-app-pub-4728107696043060~7006096629',
+  appId: 'ca-app-pub-4728107696043060~7557421079',
   publisherId: 'pub-4728107696043060',
-  appOpenUnitId: 'ca-app-pub-4728107696043060/3109094542',
-  bannerUnitId: 'ca-app-pub-4728107696043060/8154371816',
+  appOpenUnitId: 'ca-app-pub-4728107696043060/5304305595',
+  bannerUnitId: 'ca-app-pub-4728107696043060/3015540839',
+  interstitialUnitId: 'ca-app-pub-4728107696043060/3426604372',
   // Policy-safe limits: never spam shoppers or interrupt purchases.
   appOpenCooldownMs: 4 * 60 * 60 * 1000, // max once every 4 hours
   appOpenMinAwayMs: 30 * 1000, // only after 30s+ in background
+  interstitialCooldownMs: 3 * 60 * 1000, // max once every 3 minutes
+  interstitialMinNavigations: 4, // wait for natural browsing transitions
   testMode: false,
 } as const;
 
 /** Banner ads are allowed ONLY on calm browsing routes (never near Cart, Checkout, Buy Now, Auth, Wallet, or Admin). */
 export const BANNER_ALLOWED_ROUTES: ReadonlySet<AppRoute> = new Set<AppRoute>([
+  'home',
+  'categories',
+  'search',
+  'resell',
+]);
+
+/** Full-screen interstitial ads are strictly limited to safe browsing route transitions. */
+export const INTERSTITIAL_ALLOWED_ROUTES: ReadonlySet<AppRoute> = new Set<AppRoute>([
   'home',
   'categories',
   'search',
@@ -37,6 +48,7 @@ export const APP_OPEN_BLOCKED_ROUTES: ReadonlySet<AppRoute> = new Set<AppRoute>(
 ]);
 
 const APP_OPEN_STORAGE_KEY = 'kajufa_admob_last_app_open_ms';
+const INTERSTITIAL_STORAGE_KEY = 'kajufa_admob_last_interstitial_ms';
 
 interface CapacitorAdMobPlugin {
   initialize?: (opts?: { initializeForTesting?: boolean }) => Promise<void>;
@@ -51,6 +63,8 @@ interface CapacitorAdMobPlugin {
   removeBanner?: () => Promise<void>;
   loadAppOpen?: (opts: { adId: string; isTesting?: boolean }) => Promise<void>;
   showAppOpen?: () => Promise<void>;
+  prepareInterstitial?: (opts: { adId: string; isTesting?: boolean }) => Promise<void>;
+  showInterstitial?: () => Promise<void>;
 }
 
 interface CustomAndroidAdBridge {
@@ -58,6 +72,7 @@ interface CustomAndroidAdBridge {
   showBanner?: (unitId: string) => void;
   hideBanner?: () => void;
   showAppOpen?: (unitId: string) => void;
+  showInterstitial?: (unitId: string) => void;
 }
 
 declare global {
@@ -89,9 +104,13 @@ export function canShowAppOpenOnRoute(route: AppRoute): boolean {
   return !APP_OPEN_BLOCKED_ROUTES.has(route);
 }
 
-function readLastAppOpenMs(): number {
+export function canShowInterstitialOnRoute(route: AppRoute): boolean {
+  return INTERSTITIAL_ALLOWED_ROUTES.has(route);
+}
+
+function readTimestamp(key: string): number {
   try {
-    const raw = window.localStorage.getItem(APP_OPEN_STORAGE_KEY);
+    const raw = window.localStorage.getItem(key);
     const parsed = raw ? Number(raw) : 0;
     return Number.isFinite(parsed) ? parsed : 0;
   } catch {
@@ -99,27 +118,36 @@ function readLastAppOpenMs(): number {
   }
 }
 
-function writeLastAppOpenMs(ts: number): void {
+function writeTimestamp(key: string, ts: number): void {
   try {
-    window.localStorage.setItem(APP_OPEN_STORAGE_KEY, String(ts));
+    window.localStorage.setItem(key, String(ts));
   } catch {
     // ignore storage errors
   }
 }
 
 export function isAppOpenCooldownElapsed(nowMs: number = Date.now()): boolean {
-  return nowMs - readLastAppOpenMs() >= ADMOB_CONFIG.appOpenCooldownMs;
+  return nowMs - readTimestamp(APP_OPEN_STORAGE_KEY) >= ADMOB_CONFIG.appOpenCooldownMs;
+}
+
+export function isInterstitialCooldownElapsed(nowMs: number = Date.now()): boolean {
+  return nowMs - readTimestamp(INTERSTITIAL_STORAGE_KEY) >= ADMOB_CONFIG.interstitialCooldownMs;
 }
 
 export async function initializeNativeAdMob(): Promise<boolean> {
   if (!isNativeAdRuntime()) return false;
   try {
-    if (window.Capacitor?.Plugins?.AdMob?.initialize) {
-      await window.Capacitor.Plugins.AdMob.initialize({
+    const cap = window.Capacitor?.Plugins?.AdMob;
+    if (cap?.initialize) {
+      await cap.initialize({
         initializeForTesting: ADMOB_CONFIG.testMode,
       });
-      await window.Capacitor.Plugins.AdMob.loadAppOpen?.({
+      await cap.loadAppOpen?.({
         adId: ADMOB_CONFIG.appOpenUnitId,
+        isTesting: ADMOB_CONFIG.testMode,
+      });
+      await cap.prepareInterstitial?.({
+        adId: ADMOB_CONFIG.interstitialUnitId,
         isTesting: ADMOB_CONFIG.testMode,
       });
       return true;
@@ -180,7 +208,7 @@ export async function maybeShowNativeAppOpen(route: AppRoute): Promise<boolean> 
     const cap = window.Capacitor?.Plugins?.AdMob;
     if (cap?.showAppOpen) {
       await cap.showAppOpen();
-      writeLastAppOpenMs(Date.now());
+      writeTimestamp(APP_OPEN_STORAGE_KEY, Date.now());
       // Preload the next one silently for the next 4h window
       void cap.loadAppOpen?.({
         adId: ADMOB_CONFIG.appOpenUnitId,
@@ -190,11 +218,39 @@ export async function maybeShowNativeAppOpen(route: AppRoute): Promise<boolean> 
     }
     if (window.KajufaAdBridge?.showAppOpen) {
       window.KajufaAdBridge.showAppOpen(ADMOB_CONFIG.appOpenUnitId);
-      writeLastAppOpenMs(Date.now());
+      writeTimestamp(APP_OPEN_STORAGE_KEY, Date.now());
       return true;
     }
   } catch (err) {
     console.warn('AdMob app-open skipped:', err);
+  }
+  return false;
+}
+
+export async function maybeShowNativeInterstitial(route: AppRoute): Promise<boolean> {
+  if (!isNativeAdRuntime()) return false;
+  if (!canShowInterstitialOnRoute(route)) return false;
+  if (!isInterstitialCooldownElapsed()) return false;
+
+  try {
+    const cap = window.Capacitor?.Plugins?.AdMob;
+    if (cap?.showInterstitial) {
+      await cap.showInterstitial();
+      writeTimestamp(INTERSTITIAL_STORAGE_KEY, Date.now());
+      // Preload the next interstitial silently for after cooldown
+      void cap.prepareInterstitial?.({
+        adId: ADMOB_CONFIG.interstitialUnitId,
+        isTesting: ADMOB_CONFIG.testMode,
+      });
+      return true;
+    }
+    if (window.KajufaAdBridge?.showInterstitial) {
+      window.KajufaAdBridge.showInterstitial(ADMOB_CONFIG.interstitialUnitId);
+      writeTimestamp(INTERSTITIAL_STORAGE_KEY, Date.now());
+      return true;
+    }
+  } catch (err) {
+    console.warn('AdMob interstitial skipped:', err);
   }
   return false;
 }
