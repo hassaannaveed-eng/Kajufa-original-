@@ -1117,11 +1117,15 @@ export const StoreProvider: React.FC<{ children: React.ReactNode }> = ({ childre
             Plugins?: {
               SocialLogin?: {
                 initialize?: (opts: {
-                  google: { webClientId: string; mode: 'online' };
+                  google: {
+                    webClientId: string;
+                    mode: 'online';
+                    skipAuthOnlyAuthorizationAfterSignIn?: boolean;
+                  };
                 }) => Promise<void>;
                 login?: (opts: {
                   provider: 'google';
-                  options?: { scopes?: string[] };
+                  options?: Record<string, never>;
                 }) => Promise<{ result?: { idToken?: string | null } }>;
               };
             };
@@ -1137,11 +1141,14 @@ export const StoreProvider: React.FC<{ children: React.ReactNode }> = ({ childre
             google: {
               webClientId: firebaseConfig.oAuthClientId,
               mode: 'online',
+              skipAuthOnlyAuthorizationAfterSignIn: true,
             },
           });
+          // Omit options.scopes — @capgo/capacitor-social-login automatically includes
+          // openid/email/profile and rejects custom scopes unless MainActivity is modified.
           const loginRes = await socialLogin.login({
             provider: 'google',
-            options: { scopes: ['email', 'profile'] },
+            options: {},
           });
           const idToken = loginRes?.result?.idToken;
           if (!idToken) {
@@ -1160,10 +1167,15 @@ export const StoreProvider: React.FC<{ children: React.ReactNode }> = ({ childre
             toast('Sign-in cancelled. Tap Continue with Google whenever you are ready.', 'info');
             return false;
           }
-          const msg =
-            `Native Google Sign-In needs this APK's SHA-1 added in Firebase Console for package "com.kajufaorgbkgh.app" (error: ${code || rawMsg.slice(0, 80) || 'unknown'}).`;
+          const detail = code || rawMsg.slice(0, 120) || 'unknown';
+          const isShaMismatch = /developer_error|\b10\b|sha|credential|28444|no credential/i.test(
+            `${code} ${rawMsg}`
+          );
+          const msg = isShaMismatch
+            ? `Google Sign-In configuration error (${detail}). Confirm package "com.kajufaorgbkgh.app" and this APK's SHA-1 are added in Firebase Console.`
+            : `Google Sign-In failed (${detail}). Please try again.`;
           setAuthError(msg);
-          toast('Google Sign-In failed — add APK SHA-1 in Firebase Console.', 'error');
+          toast(isShaMismatch ? 'Check SHA-1 in Firebase Console.' : 'Google Sign-In failed.', 'error');
           console.error('Native Google Sign-In error:', nativeErr);
           return false;
         } finally {
