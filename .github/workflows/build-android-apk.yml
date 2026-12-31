@@ -101,7 +101,8 @@ jobs:
           KEY_PASSWORD: ${{ secrets.KEY_PASSWORD }}
         run: |
           if [ -n "$KEYSTORE_BASE64" ] && [ -n "$KEYSTORE_PASSWORD" ] && [ -n "$KEY_ALIAS" ] && [ -n "$KEY_PASSWORD" ]; then
-            printf '%s' "$KEYSTORE_BASE64" | base64 --decode > "${{ runner.temp }}/kajufa-release.keystore"
+            printf '%s' "$KEYSTORE_BASE64" | tr -d '[:space:]' | base64 --decode > "${{ runner.temp }}/kajufa-release.keystore"
+            test -s "${{ runner.temp }}/kajufa-release.keystore"
             export RELEASE_KEYSTORE_PATH="${{ runner.temp }}/kajufa-release.keystore"
             echo "ready=true" >> "$GITHUB_OUTPUT"
           else
@@ -144,6 +145,14 @@ jobs:
           if-no-files-found: error
           retention-days: 30
 
+      - name: Warn if Release keystore secrets are missing
+        if: steps.keystore.outputs.ready != 'true'
+        run: |
+          {
+            echo "> **Do NOT upload \`Kajufa-Android-Debug-APK\` to Amazon Appstore or Google Play Store!**"
+            echo "> Add these 4 secrets under **Settings → Secrets and variables → Actions** to build the signed Release APK (\`Kajufa-Android-Release-APK\`): \`KEYSTORE_BASE64\`, \`KEYSTORE_PASSWORD\`, \`KEY_ALIAS\`, \`KEY_PASSWORD\`."
+          } >> "$GITHUB_STEP_SUMMARY"
+
       - name: Build Signed Release APK (when keystore secrets are set)
         if: steps.keystore.outputs.ready == 'true'
         working-directory: android
@@ -156,6 +165,19 @@ jobs:
           ./gradlew assembleRelease --no-daemon --stacktrace
           test -f app/build/outputs/apk/release/app-release.apk
           cp app/build/outputs/apk/release/app-release.apk "$GITHUB_WORKSPACE/kajufa-release.apk"
+          echo "=== SIGNED RELEASE APK SHA-1 / SHA-256 (Amazon / Play / Firebase) ==="
+          APKSIGNER="$(find "$ANDROID_HOME/build-tools" -name apksigner -type f 2>/dev/null | sort -V | tail -n 1)"
+          if [ -n "$APKSIGNER" ] && [ -x "$APKSIGNER" ]; then
+            "$APKSIGNER" verify --verbose --print-certs "$GITHUB_WORKSPACE/kajufa-release.apk"
+            REL_SHA="$("$APKSIGNER" verify --print-certs "$GITHUB_WORKSPACE/kajufa-release.apk" 2>/dev/null | grep -E "certificate SHA-(1|256) digest" || true)"
+            {
+              echo "### Kajufa Signed Release APK Fingerprints (\`com.kajufaorgbkgh.app\`)"
+              echo '```'
+              echo "$REL_SHA"
+              echo '```'
+              echo "Upload **\`Kajufa-Android-Release-APK\`** (NOT the Debug APK) to Amazon Appstore / Google Play."
+            } >> "$GITHUB_STEP_SUMMARY"
+          fi
 
       - name: Upload Signed Release APK artifact
         if: steps.keystore.outputs.ready == 'true'

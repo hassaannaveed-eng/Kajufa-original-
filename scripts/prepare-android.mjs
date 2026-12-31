@@ -77,21 +77,26 @@ if (fs.existsSync(appGradlePath)) {
     process.env.RELEASE_KEYSTORE_PATH &&
     !gradle.includes('signingConfigs {')
   ) {
-    const signingBlock = `    signingConfigs {
-        release {
-            storeFile file(System.getenv("RELEASE_KEYSTORE_PATH"))
-            storePassword System.getenv("KEYSTORE_PASSWORD")
-            keyAlias System.getenv("KEY_ALIAS")
-            keyPassword System.getenv("KEY_PASSWORD")
+    const signingBlock = `    def releaseKsPath = System.getenv("RELEASE_KEYSTORE_PATH")
+    if (releaseKsPath) {
+        signingConfigs {
+            release {
+                storeFile file(releaseKsPath)
+                storePassword System.getenv("KEYSTORE_PASSWORD")
+                keyAlias System.getenv("KEY_ALIAS")
+                keyPassword System.getenv("KEY_PASSWORD")
+                enableV1Signing true
+                enableV2Signing true
+            }
         }
     }
 `;
     gradle = gradle.replace(/(\s*buildTypes\s*\{)/, `\n${signingBlock}$1`);
     gradle = gradle.replace(
       /(buildTypes\s*\{\s*release\s*\{)/,
-      `$1\n            signingConfig signingConfigs.release`
+      `$1\n            debuggable false\n            if (System.getenv("RELEASE_KEYSTORE_PATH")) {\n                signingConfig signingConfigs.release\n            }`
     );
-    console.log('Configured release signing in android/app/build.gradle.');
+    console.log('Configured guarded V1+V2 release signing and debuggable=false in android/app/build.gradle.');
   }
 
   fs.writeFileSync(appGradlePath, gradle, 'utf8');
